@@ -1,0 +1,39 @@
+name: Test
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "29"
+          elixir-version: "main"
+          gleam-version: "1.19.2"
+          rebar3-version: "3.28.1"
+      - name: Install Hex and Rebar
+        run: |
+          mix local.hex --force
+          mix local.rebar --force
+      - name: Test package
+        working-directory: synapses
+        run: |
+          mix deps.get
+          mix test
+          mix format --check-formatted
+          mix docs
+      - name: Test integration project
+        working-directory: ElixirTest
+        run: |
+          mix deps.get
+          mix test
+          mix format --check-formatted

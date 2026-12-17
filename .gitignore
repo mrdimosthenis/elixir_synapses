@@ -1,0 +1,13 @@
+_build/
+deps/
+cover/
+doc/
+.fetch
+erl_crash.dump
+*.ez
+*.tar
+.elixir_ls/
+.idea/
+
+# The library package does not lock its dependencies.
+synapses/mix.lock

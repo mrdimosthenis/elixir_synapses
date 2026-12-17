@@ -2,40 +2,41 @@ defmodule LazyConverter do
   @moduledoc false
 
   def infinite_stream(),
-      do: Stream.iterate(0, &(&1 + 1))
+    do: Stream.iterate(0, &(&1 + 1))
 
   def empty_stream(),
-      do: infinite_stream()
-          |> Stream.take(0)
+    do:
+      infinite_stream()
+      |> Stream.take(0)
 
   def singleton(x) do
     [x]
-    |> Stream.cycle
+    |> Stream.cycle()
     |> Stream.take(1)
   end
 
   def uncons(stream) do
-    heads = Stream.take(stream, 1)
-    case Enum.empty?(heads) do
-      true ->
+    case Enum.take(stream, 1) do
+      [] ->
         {:error, nil}
-      false ->
-        hd = Enum.at(heads, 0)
-        tl = Stream.drop(stream, 1)
-        {:ok, {hd, tl}}
+
+      [head] ->
+        tail = Stream.drop(stream, 1)
+        {:ok, {head, tail}}
     end
   end
 
-  def stream_to_iterator(stream) do
+  def stream_to_yielder(stream) do
     yield = fn acc ->
       case uncons(acc) do
         {:error, nil} ->
           :done
-        {:ok, {hd, tl}} ->
-          {:next, hd, tl}
+
+        {:ok, {head, tail}} ->
+          {:next, head, tail}
       end
     end
-    :gleam@iterator.unfold(stream, yield)
-  end
 
+    :gleam@yielder.unfold(stream, yield)
+  end
 end

@@ -5,12 +5,12 @@ defmodule Synapses.MixProject do
     [
       app: :synapses,
       version: "7.4.1",
-      elixir: "~> 1.9",
+      elixir: "~> 1.22.0-dev",
       start_permanent: Mix.env() == :prod,
       deps: deps(),
-
       description: "A neural network library for the Elixir language.",
-      package: package()
+      package: package(),
+      docs: docs()
     ]
   end
 
@@ -24,24 +24,32 @@ defmodule Synapses.MixProject do
   # Run "mix help deps" to learn about dependencies.
   defp deps do
     [
-      # {:dep_from_hexpm, "~> 0.3.0"},
-      # {:dep_from_git, git: "https://github.com/elixir-lang/my_dep.git", tag: "0.1.0"}
-      {:gleam_stdlib, "~> 0.14.0"},
-      {:gleam_synapses, "~> 0.0.2"}
+      {:gleam_synapses, "~> 2.0"},
+      {:gleam_yielder, "~> 1.1"},
+      {:ex_doc, "~> 0.40", only: :dev, runtime: false},
+
+      # Mix in Elixir 1.22.0-dev still prunes code paths with the old flag when
+      # compiling dependencies, which breaks zlists' eunit include. Compile it
+      # with rebar3 in development and test environments. Hex ignores this
+      # entry because it is not a production dependency.
+      {:zlists, "~> 0.0.4", only: [:dev, :test], manager: :rebar3, override: true}
     ]
   end
 
   defp package() do
     [
-      # This option is only needed when you don't want to use the OTP application name
-      # name: "emel",
-      # These are the default files included in the package
-      # files: ~w(lib priv .formatter.exs mix.exs README* readme* LICENSE*
-      #           license* CHANGELOG* changelog* src),
-      licenses: ["Apache 2.0"],
+      licenses: ["Apache-2.0"],
       links: %{
         "GitHub" => "https://github.com/mrdimosthenis/Synapses"
       }
+    ]
+  end
+
+  defp docs() do
+    [
+      main: "readme",
+      source_url: "https://github.com/mrdimosthenis/elixir_synapses",
+      extras: ["../README.md"]
     ]
   end
 end
