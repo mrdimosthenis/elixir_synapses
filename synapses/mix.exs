@@ -8,7 +8,8 @@ defmodule Synapses.MixProject do
       elixir: "~> 1.22.0-dev",
       start_permanent: Mix.env() == :prod,
       deps: deps(),
-      description: "A neural network library for the Elixir language.",
+      description:
+        "A neural networks library for Elixir with feed-forward networks, training, data preprocessing, evaluation metrics, and JSON serialization.",
       package: package(),
       docs: docs()
     ]
@@ -40,7 +41,8 @@ defmodule Synapses.MixProject do
     [
       licenses: ["Apache-2.0"],
       links: %{
-        "GitHub" => "https://github.com/mrdimosthenis/Synapses"
+        "GitHub" => "https://github.com/mrdimosthenis/elixir_synapses",
+        "HexDocs" => "https://synapses.hexdocs.pm"
       }
     ]
   end
@@ -49,7 +51,7 @@ defmodule Synapses.MixProject do
     [
       main: "readme",
       source_url: "https://github.com/mrdimosthenis/elixir_synapses",
-      extras: ["../README.md"]
+      extras: [{"../README.md", [title: "Overview"]}]
     ]
   end
 end

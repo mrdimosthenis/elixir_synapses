@@ -1,73 +1,84 @@
 # Synapses
 
-A **neural networks** library for **Elixir**!
+A **neural networks** library for **Elixir**, backed by the
+[Gleam `gleam_synapses` engine](https://github.com/mrdimosthenis/gleam_synapses).
+
+[Hex package](https://hex.pm/packages/synapses) ·
+[HexDocs](https://synapses.hexdocs.pm) ·
+[GitHub](https://github.com/mrdimosthenis/elixir_synapses)
+
+## Installation
+
+Add `synapses` to your `mix.exs` dependencies:
 
 ```elixir
-# add
-{:synapses, "~> 8.0.0-RC1"}
-# to mix.exs
+def deps do
+  [
+    {:synapses, "~> 8.0.0-RC1"}
+  ]
+end
 ```
 
-> Requires Elixir 1.22+ (currently available from the `main` branch) for Mix's
-> native Gleam dependency support.
+Then run:
 
-## Neural Network
+```bash
+mix deps.get
+```
 
-### Create a neural network
+### Requirements
 
-Import `Synapses`, call `NeuralNetwork.init` and provide the size of each _layer_.
+- Erlang/OTP 29
+- Elixir 1.22+ — native Gleam dependency support is currently available from
+  Elixir's `main` branch (`1.22.0-dev`)
+- Gleam 1.19+ (used by Mix to compile the Gleam dependencies)
+- rebar3 3.28+
+
+## Modules
+
+| Module | Purpose |
+| --- | --- |
+| `Synapses.NeuralNetwork` | Create, train, query, serialize and draw neural networks |
+| `Synapses.ActivationFunction` | Sigmoid, identity, tanh and leaky ReLU activation functions |
+| `Synapses.DataPreprocessor` | One-hot encoding and min-max normalization of datapoints |
+| `Synapses.Statistics` | Root-mean-square error and classification accuracy |
+
+## Quick start
 
 ```elixir
-alias Synapses.{ActivationFunction, NeuralNetwork, DataPreprocessor, Statistics}
+alias Synapses.{ActivationFunction, DataPreprocessor, NeuralNetwork, Statistics}
 
 layers = [4, 6, 5, 3]
-neural_network = NeuralNetwork.init(layers)
-```
+network = NeuralNetwork.initWithSeed(1000, layers)
 
-`neural_network` has 4 layers. The first layer has 4 input nodes and the last layer has 3 output nodes.
-There are 2 hidden layers with 6 and 5 neurons respectively.
-
-### Get a prediction
-
-```elixir
 input_values = [1.0, 0.5625, 0.511111, 0.47619]
-prediction = NeuralNetwork.prediction(neural_network, input_values)
+prediction = NeuralNetwork.prediction(network, input_values)
 ```
 
-`prediction` should be something like `[0.8296, 0.6996, 0.4541]`.
+`layers` defines the size of every layer from input to output. This network has
+a 4-node input layer, two hidden layers with 6 and 5 neurons, and a 3-node
+output layer.
 
-Note that the lengths of `input_values` and `prediction` equal to the sizes of input and output layers respectively.
+The input list must have one float per input node, and the expected output must
+have one float per output node. Mismatched sizes raise an error.
 
-### Get the errors
+## Neural networks
+
+### Create a network
+
+Create a randomly initialized network with sigmoid activations:
 
 ```elixir
-expected_output = [0.0, 1.0, 0.0]
-errors = NeuralNetwork.errors(neural_network, input_values, expected_output)
+network = NeuralNetwork.init([4, 6, 5, 3])
 ```
 
-### Fit network
+Create a deterministic network by providing a seed as the first argument:
 
 ```elixir
-learning_rate = 0.5
-expected_output = [0.0, 1.0, 0.0]
-
-fit_network =
-  NeuralNetwork.fit(
-    neural_network,
-    learning_rate,
-    input_values,
-    expected_output
-  )
+network = NeuralNetwork.initWithSeed(1000, [4, 6, 5, 3])
 ```
 
-`fit_network` is a new neural network trained with a single observation.
-
-To train a neural network, you should fit with multiple datapoints.
-
-### Create a customized neural network
-
-The _activation function_ of the neurons created with `NeuralNetwork.init` is a sigmoid one.
-If you want to customize the _activation functions_ and the _weight distribution_, call `NeuralNetwork.customizedInit`.
+Create a network with custom activation functions and weight initialization.
+Both callbacks receive the zero-based index of the layer:
 
 ```elixir
 activation_f = fn layer_index ->
@@ -83,82 +94,127 @@ weight_init_f = fn _layer_index ->
   1.0 - 2.0 * :rand.uniform()
 end
 
-customized_network =
-  NeuralNetwork.customizedInit(
-    layers,
-    activation_f,
-    weight_init_f
-  )
+network = NeuralNetwork.customizedInit([4, 6, 5, 3], activation_f, weight_init_f)
 ```
 
-## Boost the performance
+Available activation functions:
 
-Every function is efficient because its implementation is based on lazy lists
-and all information is obtained in a single pass.
+| Function | Behavior |
+| --- | --- |
+| `ActivationFunction.sigmoid/0` | `1.0 / (1.0 + exp(-x))`, output in `0.0..1.0` |
+| `ActivationFunction.identity/0` | `x` |
+| `ActivationFunction.tanh/0` | `tanh(x)`, output in `-1.0..1.0` |
+| `ActivationFunction.leakyReLU/0` | `x` if `x >= 0.0`, otherwise `0.01 * x` |
 
-For a neural network with huge layers, the performance can be further improved
-by using the parallel counterparts of `prediction` and `fit`
-(`parPrediction` and `parFit`).
+### Make a prediction
 
 ```elixir
-parallel_prediction =
-  NeuralNetwork.parPrediction(customized_network, input_values)
+prediction = NeuralNetwork.prediction(network, input_values)
+```
 
-parallel_fit_network =
-  NeuralNetwork.parFit(
-    customized_network,
-    learning_rate,
-    input_values,
-    expected_output
-  )
+For networks with large layers, use the parallel version:
+
+```elixir
+prediction = NeuralNetwork.parPrediction(network, input_values)
+```
+
+### Get the errors
+
+`NeuralNetwork.errors/4` back-propagates the error for an observation without
+changing the network and returns one error value per input node:
+
+```elixir
+errors = NeuralNetwork.errors(network, input_values, [0.0, 1.0, 0.0])
+
+# Compute the errors in parallel:
+errors = NeuralNetwork.errors(network, input_values, [0.0, 1.0, 0.0], true)
+```
+
+### Train a network
+
+`NeuralNetwork.fit/4` returns a new network with weights adjusted to a single
+observation. The original network is untouched:
+
+```elixir
+learning_rate = 0.5
+expected_output = [0.0, 1.0, 0.0]
+
+trained = NeuralNetwork.fit(network, learning_rate, input_values, expected_output)
+```
+
+To train over a dataset, reduce over its observations. Training for multiple
+epochs can be done with a nested reduce:
+
+```elixir
+dataset = [
+  {[1.0, 0.5625, 0.511111, 0.47619], [0.0, 1.0, 0.0]},
+  {[0.2, 0.4, 0.6, 0.8], [1.0, 0.0, 0.0]},
+  {[0.8, 0.6, 0.4, 0.2], [0.0, 0.0, 1.0]}
+]
+
+epochs = 10
+
+trained =
+  Enum.reduce(1..epochs, network, fn _epoch, current_network ->
+    Enum.reduce(dataset, current_network, fn {input_values, expected_output}, acc ->
+      NeuralNetwork.fit(acc, 0.1, input_values, expected_output)
+    end)
+  end)
+```
+
+For networks with large layers, use the parallel version:
+
+```elixir
+trained = NeuralNetwork.parFit(network, learning_rate, input_values, expected_output)
+```
+
+## Save and load networks
+
+JSON instances are **compatible across platforms**. A network generated, trained
+and saved in Python or another Synapses implementation can be loaded in Elixir
+and used for predictions.
+
+```elixir
+json = NeuralNetwork.toJson(trained)
+File.write!("trained-network.json", json)
+
+loaded_network =
+  "trained-network.json"
+  |> File.read!()
+  |> NeuralNetwork.ofJson()
+
+prediction = NeuralNetwork.prediction(loaded_network, input_values)
 ```
 
 ## Visualization
 
-Call `NeuralNetwork.toSvg` to take a brief look at its _svg drawing_.
-
-![Network Drawing](https://github.com/mrdimosthenis/Synapses/blob/master/network-drawing.png?raw=true)
-
-The color of each neuron depends on its _activation function_
-while the transparency of the synapses depends on their _weight_.
+`NeuralNetwork.toSvg/1` returns an SVG drawing of the network:
 
 ```elixir
-svg = NeuralNetwork.toSvg(customized_network)
+svg = NeuralNetwork.toSvg(network)
+File.write!("network.svg", svg)
 ```
 
-## Save and load a neural network
+![Network Drawing](https://github.com/mrdimosthenis/elixir_synapses/blob/master/network-drawing.png?raw=true)
 
-JSON instances are **compatible** across platforms!
-We can generate, train and save a neural network in Python
-and then load it and make predictions in JavaScript!
+The color of each neuron depends on its activation function: blue for sigmoid,
+orange for identity, yellow for tanh, pink for leaky ReLU, brown for input
+nodes, and black for bias nodes. The opacity of each synapse depends on its
+weight, with green for positive weights and palevioletred for negative weights.
 
-### toJson
+## Data preprocessing
 
-Call `NeuralNetwork.toJson` on a neural network and get a string representation of it.
-Use it as you like. Save `json` in the file system or insert it into a database table.
+`Synapses.DataPreprocessor` transforms string-valued datapoints into lists of
+floats between `0.0` and `1.0`:
 
-```elixir
-json = NeuralNetwork.toJson(customized_network)
-```
+- **Discrete attributes** are one-hot encoded.
+- **Continuous attributes** are min-max normalized.
 
-### ofJson
-
-```elixir
-loaded_network = NeuralNetwork.ofJson(json)
-```
-
-As the name suggests, `NeuralNetwork.ofJson` turns a JSON string into a neural network.
-
-## Encoding and decoding
-
-_One hot encoding_ is a process that turns discrete attributes into a list of _0.0_ and _1.0_.
-_Minmax normalization_ scales continuous attributes into values between _0.0_ and _1.0_.
-You can use `DataPreprocessor` for datapoint encoding and decoding.
-
-The first parameter of `DataPreprocessor.init` is a list of tuples _(attributeName, discreteOrNot)_.
+Pass the attribute definitions as a list of `{attribute_name, discrete?}`
+tuples and any `Enumerable` of datapoints as maps:
 
 ```elixir
-setosa_datapoint = %{
+setosa = %{
   "petal_length" => "1.5",
   "petal_width" => "0.1",
   "sepal_length" => "4.9",
@@ -166,7 +222,7 @@ setosa_datapoint = %{
   "species" => "setosa"
 }
 
-versicolor_datapoint = %{
+versicolor = %{
   "petal_length" => "3.8",
   "petal_width" => "1.1",
   "sepal_length" => "5.5",
@@ -174,7 +230,7 @@ versicolor_datapoint = %{
   "species" => "versicolor"
 }
 
-virginica_datapoint = %{
+virginica = %{
   "petal_length" => "6.0",
   "petal_width" => "2.2",
   "sepal_length" => "5.0",
@@ -182,9 +238,9 @@ virginica_datapoint = %{
   "species" => "virginica"
 }
 
-dataset = [setosa_datapoint, versicolor_datapoint, virginica_datapoint]
+dataset = [setosa, versicolor, virginica]
 
-data_preprocessor =
+preprocessor =
   DataPreprocessor.init(
     [
       {"petal_length", false},
@@ -197,48 +253,109 @@ data_preprocessor =
   )
 
 encoded_datapoints =
-  Enum.map(
-    dataset,
-    fn x ->
-      DataPreprocessor.encodedDatapoint(data_preprocessor, x)
-    end
-  )
+  Enum.map(dataset, fn datapoint ->
+    preprocessor
+    |> DataPreprocessor.encodedDatapoint(datapoint)
+    |> Enum.map(&Float.round(&1, 4))
+  end)
 ```
 
-`encoded_datapoints` equals to:
+`encoded_datapoints` contains:
 
-```json
+```elixir
 [
   [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0],
-  [0.511111, 0.476190, 1.0, 0.562500, 0.0, 1.0, 0.0],
-  [1.0, 1.0, 0.166667, 0.0, 1.0, 0.0, 0.0]
+  [0.5111, 0.4762, 1.0, 0.5625, 0.0, 1.0, 0.0],
+  [1.0, 1.0, 0.1667, 0.0, 1.0, 0.0, 0.0]
 ]
 ```
 
-Save and load the preprocessor by calling `DataPreprocessor.toJson` and `DataPreprocessor.ofJson`.
+Decode an encoded datapoint back into its string-valued map:
+
+```elixir
+encoded = DataPreprocessor.encodedDatapoint(preprocessor, setosa)
+decoded = DataPreprocessor.decodedDatapoint(preprocessor, encoded)
+# %{
+#   "petal_length" => "1.5",
+#   "petal_width" => "0.1",
+#   "sepal_length" => "4.9",
+#   "sepal_width" => "3.1",
+#   "species" => "setosa"
+# }
+```
+
+The fitted preprocessor can also be saved and loaded as JSON:
+
+```elixir
+json = DataPreprocessor.toJson(preprocessor)
+File.write!("preprocessor.json", json)
+
+loaded_preprocessor =
+  "preprocessor.json"
+  |> File.read!()
+  |> DataPreprocessor.ofJson()
+```
+
+The order of the encoded values follows the attribute list passed to
+`init/2`. Discrete value order is discovered from the dataset and preserved in
+the serialized JSON. `init/2` consumes the dataset once, so pass a stream for
+large datasets if needed.
 
 ## Evaluation
 
-To evaluate a neural network, you can call `Statistics.rootMeanSquareError` or
-`Statistics.accuracy` and provide the expected and predicted values.
+Both evaluation functions accept any `Enumerable` of `{expected, predicted}`
+pairs, where each side is a list of floats.
+
+### Root-mean-square error
 
 ```elixir
-expected_with_output_values = [
-  {[0.0, 0.0, 1.0], [0.0, 0.0, 1.0]},
-  {[0.0, 0.0, 1.0], [0.0, 1.0, 1.0]}
-]
-
-rmse = Statistics.rootMeanSquareError(expected_with_output_values)
+rmse =
+  Statistics.rootMeanSquareError([
+    {[0.0, 0.0, 1.0], [0.0, 0.0, 1.0]},
+    {[0.0, 0.0, 1.0], [0.0, 1.0, 1.0]}
+  ])
+# 0.7071067811865476
 ```
+
+### Classification accuracy
+
+A prediction is correct when the index of the maximum expected value equals the
+index of the maximum predicted value.
 
 ```elixir
-expected_with_predicted_values = [
-  {[0.0, 0.0, 1.0], [0.0, 0.1, 0.9]},
-  {[0.0, 1.0, 0.0], [0.8, 0.2, 0.0]},
-  {[1.0, 0.0, 0.0], [0.7, 0.1, 0.2]},
-  {[1.0, 0.0, 0.0], [0.3, 0.3, 0.4]},
-  {[0.0, 0.0, 1.0], [0.2, 0.2, 0.6]}
-]
-
-accuracy = Statistics.accuracy(expected_with_predicted_values)
+accuracy =
+  Statistics.accuracy([
+    {[0.0, 0.0, 1.0], [0.0, 0.1, 0.9]},
+    {[0.0, 1.0, 0.0], [0.8, 0.2, 0.0]},
+    {[1.0, 0.0, 0.0], [0.7, 0.1, 0.2]},
+    {[1.0, 0.0, 0.0], [0.3, 0.3, 0.4]},
+    {[0.0, 0.0, 1.0], [0.2, 0.2, 0.6]}
+  ])
+# 0.6
 ```
+
+## API documentation
+
+Full module and function documentation with doctested examples is available on
+[HexDocs](https://synapses.hexdocs.pm).
+
+## Development
+
+The library package lives in `synapses/` and the integration tests live in
+`ElixirTest/`:
+
+```bash
+cd synapses
+mix deps.get
+mix test
+mix format --check-formatted
+mix docs
+
+cd ../ElixirTest
+mix deps.get
+mix test
+mix format --check-formatted
+```
+
+A complete MNIST deep-network example is available in the sibling sample
+project `elixir_synapses-mnist-example`.

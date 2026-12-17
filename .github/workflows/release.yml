@@ -44,6 +44,9 @@ jobs:
           mix deps.get
           mix test
           mix format --check-formatted
+      - name: Include README in package
+        working-directory: synapses
+        run: cp ../README.md README.md
       - name: Publish to Hex
         working-directory: synapses
         run: mix hex.publish --yes

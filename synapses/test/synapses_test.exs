@@ -2,6 +2,11 @@ defmodule SynapsesTest do
   use ExUnit.Case
   alias Synapses.{ActivationFunction, DataPreprocessor, NeuralNetwork, Statistics}
 
+  doctest Synapses.ActivationFunction
+  doctest Synapses.NeuralNetwork
+  doctest Synapses.DataPreprocessor
+  doctest Synapses.Statistics
+
   defp assert_close(actual, expected, delta \\ 1.0e-12) do
     assert length(actual) == length(expected)
 
