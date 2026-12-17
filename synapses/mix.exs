@@ -4,7 +4,7 @@ defmodule Synapses.MixProject do
   def project do
     [
       app: :synapses,
-      version: "8.0.0-RC1",
+      version: "8.0.0",
       elixir: "~> 1.22.0-dev",
       start_permanent: Mix.env() == :prod,
       deps: deps(),

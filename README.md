@@ -14,7 +14,7 @@ Add `synapses` to your `mix.exs` dependencies:
 ```elixir
 def deps do
   [
-    {:synapses, "~> 8.0.0-RC1"}
+    {:synapses, "~> 8.0.0"}
   ]
 end
 ```
