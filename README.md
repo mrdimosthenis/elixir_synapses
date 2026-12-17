@@ -4,7 +4,7 @@ A **neural networks** library for **Elixir**!
 
 ```elixir
 # add
-{:synapses, "~> 7.4.1"}
+{:synapses, "~> 8.0.0-RC1"}
 # to mix.exs
 ```
 
